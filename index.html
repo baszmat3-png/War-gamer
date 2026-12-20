@@ -223,7 +223,7 @@ let loadout=Object.assign({primary:'smg',secondary:'pistol',field:'launcher'},st
 let pname=store.get('ars_name','')||('لاعب'+Math.floor(100+Math.random()*900));store.set('ars_name',pname);
 
 const P={hp:100,score:0,wave:1,yaw:0,pitch:0,fov:70,aim:false,cur:0,grenade:3,stun:3,ammo:fresh(),
- last:0,reloadT:0,reloadStart:0,reloadDur:0,recoil:0,flash:0,swing:0,drop:0,fireHeld:false,running:false,paused:false,muted:false,mx:0,my:0,waiting:false,swx:0,swy:0,py:null,pp:null};
+ last:0,reloadT:0,reloadStart:0,reloadDur:0,recoil:0,flash:0,swing:0,drop:0,fireHeld:false,running:false,paused:false,muted:false,mx:0,my:0,waiting:false,swx:0,swy:0,py:null,pp:null,ads:0,thr:0,thrStun:false};
 let enemies=[],fx=[],drops=[],toastT=0,hitMark=0;
 
 /* ---------- Audio ---------- */
@@ -371,7 +371,7 @@ function reload(){
 function throwGrenade(stun){
  if(P.paused||!P.running)return;
  if(stun){if(P.stun<=0)return;P.stun--}else{if(P.grenade<=0)return;P.grenade--}
- tone(150,.25,'sine',.3);ui();
+ tone(150,.25,'sine',.3);ui();P.thr=performance.now();P.thrStun=!!stun;
  setTimeout(()=>{
   noise(.5,.5);tone(60,.5,'sine',.5);vib([40,30,80]);
   fx.push({ring:1,l:1,stun});
@@ -513,24 +513,105 @@ function tri(x,y,dir,col){ // dir: 0 right,1 left,2 down,3 up
  ctx.fill();
 }
 function hexA(h,a){const s=h.slice(1),n=parseInt(s.length===3?s.replace(/./g,'$&$&'):s,16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
+
+/* ---------- Hands (procedural tactical gloves) ---------- */
+/* per weapon: [gripX,gripY, supportX,supportY] as fractions of the weapon image */
+const GRIP={pistol:[.68,.68,.60,.84],smg:[.60,.62,.22,.30],carbine:[.65,.63,.30,.48],launcher:[.61,.78,.23,.72],minigun:[.88,.22,.60,.58],
+ plasma_cannon:[.72,.77,.30,.70],plasma_rifle:[.65,.75,.25,.62],rpg:[.49,.76,.28,.80],shotgun:[.70,.75,.38,.55],sniper:[.77,.80,.40,.75],katana:[.93,.5,.82,.5],bow:[.5,.5,null,null]};
+const GL={d:'#1b1e23',m:'#272c33',h:'#3c4550',st:'#0c0e11',strap:'#434a38'};
+function rr(x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h)}
+function arm(x0,y0,x1,y1,w){
+ ctx.save();ctx.lineCap='round';
+ const g=ctx.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,'#2d343c');g.addColorStop(1,'#101317');
+ ctx.strokeStyle=g;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
+ ctx.strokeStyle='rgba(255,255,255,.07)';ctx.lineWidth=w*.14;ctx.beginPath();ctx.moveTo(x0,y0-w*.22);ctx.lineTo(x1,y1-w*.22);ctx.stroke();
+ ctx.restore();
+}
+function fist(px,py,ang,hs,pinch){
+ ctx.save();ctx.translate(px,py);ctx.rotate(ang);
+ ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=8;
+ let g=ctx.createLinearGradient(0,-hs*.4,0,hs*.4);g.addColorStop(0,GL.h);g.addColorStop(.35,GL.m);g.addColorStop(1,GL.d);
+ ctx.fillStyle=g;rr(-hs*.4,-hs*.38,hs*.8,hs*.76,hs*.22);ctx.fill();ctx.shadowBlur=0;
+ /* wrist strap */
+ ctx.fillStyle=GL.strap;rr(hs*.2,-hs*.4,hs*.17,hs*.8,hs*.05);ctx.fill();
+ /* four fingers wrapped around the grip */
+ for(let i=0;i<4;i++){
+  const y=-hs*.36+i*hs*.185;
+  g=ctx.createLinearGradient(-hs*.7,0,-hs*.1,0);g.addColorStop(0,GL.d);g.addColorStop(1,GL.m);
+  ctx.fillStyle=g;rr(-hs*.7,y,hs*.56,hs*.17,hs*.085);ctx.fill();
+  ctx.strokeStyle=GL.st;ctx.lineWidth=1;ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.08)';rr(-hs*.64,y+hs*.015,hs*.4,hs*.03,hs*.015);ctx.fill();
+ }
+ /* thumb */
+ ctx.save();ctx.translate(-hs*.05,-hs*.42);ctx.rotate(-.35);
+ g=ctx.createLinearGradient(0,-hs*.1,0,hs*.12);g.addColorStop(0,GL.h);g.addColorStop(1,GL.m);
+ ctx.fillStyle=g;rr(-hs*.42,-hs*.11,hs*.58,hs*.21,hs*.1);ctx.fill();ctx.strokeStyle=GL.st;ctx.stroke();ctx.restore();
+ /* knuckle pad */
+ ctx.fillStyle='rgba(255,255,255,.06)';rr(-hs*.34,-hs*.3,hs*.5,hs*.1,hs*.05);ctx.fill();
+ ctx.restore();
+}
+function drawNade(x,y,r,stun){
+ ctx.save();ctx.translate(x,y);
+ const g=ctx.createRadialGradient(-r*.3,-r*.3,1,0,0,r);
+ if(stun){g.addColorStop(0,'#9fc4f0');g.addColorStop(1,'#2d5aa0')}else{g.addColorStop(0,'#7b8c5a');g.addColorStop(1,'#2f3b22')}
+ ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();
+ ctx.fillStyle=stun?'#ffd23a':'rgba(0,0,0,.28)';ctx.fillRect(-r,-r*.12,r*2,r*.24);
+ ctx.fillStyle='#555d66';rr(-r*.35,-r*1.25,r*.7,r*.4,2);ctx.fill();
+ ctx.strokeStyle='#aab3bc';ctx.lineWidth=2;ctx.beginPath();ctx.arc(r*.55,-r*1.05,r*.35,0,7);ctx.stroke();
+ ctx.restore();
+}
+function drawHands(w,ax,ay,rot,dw,dh,now,bowPt){
+ const hs=H*.2,g=GRIP[w.id]||GRIP.pistol,co=Math.cos(rot),si=Math.sin(rot);
+ const loc=(u,v)=>{const lx=-dw+u*dw,ly=-dh*.62+v*dh;return[ax+co*lx-si*ly,ay+si*lx+co*ly]};
+ let gp,sp=null;
+ if(bowPt){gp=[bowPt[0],bowPt[1]]}else{gp=loc(g[0],g[1]);if(g[2]!=null)sp=loc(g[2],g[3])}
+ /* support hand reaches toward the magazine while reloading */
+ const pr=P.reloadDur>0?Math.min(1,(now-P.reloadStart)/P.reloadDur):0,rel=Math.sin(pr*Math.PI);
+ if(sp){
+  const ox=-rel*hs*.9,oy=rel*hs*1.3;
+  arm(sp[0]+ox,sp[1]+oy,W*.42,H*1.32,hs*.62);
+  fist(sp[0]+ox,sp[1]+oy,rot*.6+.25,hs*.92);
+ }
+ arm(gp[0],gp[1],W*1.1,H*1.3,hs*.66);
+ fist(gp[0],gp[1],rot*.5,hs);
+ /* trigger finger flash feedback */
+ if(P.fireHeld&&!w.melee&&!w.bow){ctx.fillStyle='rgba(255,255,255,.12)';ctx.beginPath();ctx.arc(gp[0]-hs*.5,gp[1]-hs*.1,hs*.1,0,7);ctx.fill()}
+}
+function drawThrow(now){
+ if(!P.thr)return;
+ const t=(now-P.thr)/650;if(t>=1){P.thr=0;return}
+ const e=x=>x<0?0:x>1?1:x,mix=(a,b,k)=>a+(b-a)*k,hs=H*.2;
+ let x,y,ang,sc,al=1;
+ if(t<.4){const k=e(t/.4),q=k*k*(3-2*k);x=mix(W*.14,W*.3,q);y=mix(H*1.2,H*.66,q);ang=mix(.4,-.5,q);sc=1}
+ else{const k=e((t-.4)/.6),q=k*k;x=mix(W*.3,W*.47,q);y=mix(H*.66,H*.4,q);ang=mix(-.5,.5,q);sc=mix(1,.62,q);al=1-e((t-.8)/.2)}
+ ctx.save();ctx.globalAlpha=al;
+ arm(x,y,x-W*.2,H*1.4,hs*.62*sc);
+ fist(x,y,ang,hs*sc);
+ if(t<.62)drawNade(x-hs*.55*sc,y-hs*.1*sc,hs*.27*sc,P.thrStun);
+ ctx.restore();
+}
 function drawGun(){
  const w=W_(),im=IMG[w.id];
- P.drop+=((P.reloadT>0?1:0)*Math.min(H*.22,90)-P.drop)*.18;
+ const _now=performance.now(),thrOn=P.thr&&_now-P.thr<650;
+ P.drop+=((P.reloadT>0?1:0)*Math.min(H*.22,90)+(thrOn?H*.2:0)-P.drop)*.18;
+ P.ads+=((P.aim?1:0)-P.ads)*.15;
  const rc=P.recoil;let mx=W/2,my=H*.6;
  if(im&&im.naturalWidth){
   const asp=im.naturalHeight/im.naturalWidth;
-  if(w.bow){const dh=H*.78,dw=dh/asp,x=W*.78,y=H*1.04-dh+rc*.6+P.drop;ctx.drawImage(im,x-dw/2,y,dw,dh);mx=x;my=y+dh*.32}
+  if(w.bow){const dh=H*.78,dw=dh/asp,x=W*.78,y=H*1.04-dh+rc*.6+P.drop;ctx.drawImage(im,x-dw/2,y,dw,dh);mx=x;my=y+dh*.32;drawHands(w,x,y,0,dw,dh,_now,[x+dw*.02,y+dh*.5])}
   else{
-   const dw=W*w.sz,dh=dw*asp,ax=W*.95+rc*.8+P.swx,ay=H*.8+rc*.5+P.drop+P.swy;
+   const dw=W*w.sz,dh=dw*asp,ax=W*.95+rc*.8+P.swx-P.ads*W*.14+Math.cos(_now/900)*1.5,ay=H*.8+rc*.5+P.drop+P.swy-P.ads*H*.05+Math.sin(_now/700)*2.5;
    /* barrel always points forward at the crosshair; keeps per-weapon offset */
    let rot=Math.atan2(CY()-ay,W/2-ax)-Math.PI+(w.rot-.15);if(rot<-Math.PI)rot+=2*Math.PI;
    if(w.melee){const pr=1-P.swing;rot+=-1.5*Math.sin(Math.min(1,pr)*Math.PI)*(P.swing>0?1:0)}
    ctx.save();ctx.translate(ax,ay);ctx.rotate(rot);ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=14;
    ctx.drawImage(im,-dw,-dh*.62,dw,dh);ctx.restore();
+   drawHands(w,ax,ay,rot,dw,dh,_now);
    mx=ax+(-dw)*Math.cos(rot)-(-dh*.1)*Math.sin(rot);my=ay+(-dw)*Math.sin(rot)+(-dh*.1)*Math.cos(rot);
   }
  }
  P.mx=mx;P.my=my;
+ drawThrow(_now);
  if(P.flash>0&&!w.melee){
   const rad=w.splash?90:56,g=ctx.createRadialGradient(mx,my,2,mx,my,rad);
   g.addColorStop(0,'rgba(255,255,255,'+P.flash+')');g.addColorStop(.3,hexA(w.c,P.flash*.8));g.addColorStop(1,hexA(w.c,0));
