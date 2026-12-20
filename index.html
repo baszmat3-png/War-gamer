@@ -329,14 +329,12 @@ function selectWeapon(i){
 
 /* ---------- Enemies ---------- */
 const TYPES={
- drone:{hp:40,r:4.2,pts:100,dmg:6,fly:true,speed:.5},
- bot:  {hp:90,r:6,pts:200,dmg:9,speed:.25},
- heavy:{hp:260,r:9,pts:500,dmg:16,speed:.12}
+ drone:{hp:40,r:4.2,pts:100,dmg:6,fly:true,speed:.5}
 };
 function spawnWave(){
  const n=4+P.wave*2;
  for(let i=0;i<n;i++){
-  const r=Math.random(),t=r<.5?'drone':(r<.85||P.wave<3)?'bot':'heavy',T=TYPES[t];
+  const t='drone',T=TYPES[t];
   enemies.push({t,hp:T.hp*(1+P.wave*.08),max:T.hp*(1+P.wave*.08),
    yaw:wrap(P.yaw+rnd(-150,150)),pitch:rnd(-5,15),ph:rnd(0,6.28),atk:rnd(2,5),charge:0,flash:0,stun:0,dead:0,sc:rnd(.85,1.2)});
  }
