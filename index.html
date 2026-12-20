@@ -193,10 +193,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
     <div id="homeRow">
       <div id="homeLeft">
         <h1>ساحة التصويب</h1>
-        <p>وجّه كاميرا الجوال حولك وأسقط الطائرات والروبوتات موجة بعد موجة. جهّز سلاحك من الترسانة ثم ابدأ.</p>
+        <p>وجّه كاميرا الجوال نحو الأشخاص حولك فيظهر عليهم مؤشر الهدف، ثم صوّب وأطلق لتسجيل الإصابات. الجولة 3 دقائق. العب مع أصدقاء موافقين فقط.</p>
         <div id="acct"></div>
         <div><button class="btn" id="go">ابدأ اللعبة</button></div>
-        <p style="font-size:11px;opacity:.55">سيطلب المتصفح إذن الكاميرا وحساسات الحركة.</p>
+        <p style="font-size:11px;opacity:.55">سيطلب المتصفح إذن الكاميرا وحساسات الحركة. الكشف يتم على جهازك فقط ولا تُحفظ أو تُرسل أي صور.</p>
       </div>
       <div id="homeImg"><img id="homeW" alt=""><div style="font-weight:900;font-style:italic" id="homeN"></div></div>
     </div>
@@ -329,16 +329,53 @@ function selectWeapon(i){
 
 /* ---------- Enemies ---------- */
 const TYPES={
- drone:{hp:40,r:4.2,pts:100,dmg:6,fly:true,speed:.5}
+ drone:{hp:40,r:4.2,pts:100,dmg:6,fly:true,speed:.5},
+ person:{hp:100,r:6,pts:100,dmg:0,speed:0}
 };
 function spawnWave(){
- const n=4+P.wave*2;
- for(let i=0;i<n;i++){
-  const t='drone',T=TYPES[t];
-  enemies.push({t,hp:T.hp*(1+P.wave*.08),max:T.hp*(1+P.wave*.08),
-   yaw:wrap(P.yaw+rnd(-150,150)),pitch:rnd(-5,15),ph:rnd(0,6.28),atk:rnd(2,5),charge:0,flash:0,stun:0,dead:0,sc:rnd(.85,1.2)});
+ /* enemies are real people detected by the camera (see detection section) */
+ toast('الموجة '+P.wave+' — وجّه الكاميرا نحو الأشخاص',2200);ui();
+}
+/* ---------- Real people: on-device camera detection ---------- */
+let detModel=null,detLoading=false,detBusy=false,detLast=0;
+function loadScript(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)})}
+async function loadDetector(){
+ if(detModel||detLoading)return;detLoading=true;
+ try{
+  toast('جاري تحميل كشف الأشخاص...',3000);
+  if(!window.tf)await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+  if(!window.cocoSsd)await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js');
+  detModel=await cocoSsd.load({base:'lite_mobilenet_v2'});
+  toast('جاهز: وجّه الكاميرا نحو الأشخاص',2500);
+ }catch(e){toast('تعذر تحميل كشف الأشخاص، تحقق من الاتصال',4000)}
+ detLoading=false;
+}
+const iou=(a,b)=>{
+ const x=Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)),y=Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)),i=x*y;
+ return i/(a.w*a.h+b.w*b.h-i||1);
+};
+function matchPeople(boxes,t){
+ const reals=enemies.filter(e=>e.real),used=new Set();
+ for(const b of boxes){
+  let best=null,bi=.25;
+  for(const e of reals){if(used.has(e))continue;const i=iou(e.box,b);if(i>bi){bi=i;best=e}}
+  if(best){used.add(best);for(const k of['x','y','w','h'])best.box[k]+=(b[k]-best.box[k])*.5;best.seen=t}
+  else{
+   const hp=100*(1+(P.wave-1)*.08);
+   enemies.push({t:'person',real:1,hp,max:hp,box:b,seen:t,sc:1,flash:0,stun:0,dead:0,charge:0,atk:0,deadAt:0});
+  }
  }
- toast('الموجة '+P.wave);ui();
+}
+async function detectPeople(now){
+ if(!detModel||detBusy||now-detLast<140)return;
+ const v=$('cam');if(!camOn||v.readyState<2||!v.videoWidth)return;
+ detBusy=true;detLast=now;
+ try{
+  const res=await detModel.detect(v,10,.55);
+  const vw=v.videoWidth,vh=v.videoHeight,sc=Math.max(W/vw,H/vh),ox=(W-vw*sc)/2,oy=(H-vh*sc)/2;
+  matchPeople(res.filter(d=>d.class==='person').map(d=>({x:ox+d.bbox[0]*sc,y:oy+d.bbox[1]*sc,w:d.bbox[2]*sc,h:d.bbox[3]*sc})),performance.now());
+ }catch(e){}
+ detBusy=false;
 }
 function hurt(d){
  P.hp-=d;vib(60);$('vig').style.boxShadow='inset 0 0 120px 40px rgba(255,40,30,.55)';
@@ -346,7 +383,7 @@ function hurt(d){
  noise(.12,.25);ui();if(P.hp<=0)gameOver();
 }
 function kill(e){
- e.dead=1;P.score+=TYPES[e.t].pts;tone(90,.35,'sawtooth',.3);noise(.3,.3);
+ e.dead=1;if(e.real){e.deadAt=performance.now();P.waveKills=(P.waveKills||0)+1}P.score+=TYPES[e.t].pts;tone(90,.35,'sawtooth',.3);noise(.3,.3);
  for(let i=0;i<14;i++)fx.push({x:e.sx,y:e.sy,vx:rnd(-4,4),vy:rnd(-5,3),l:1,c:Math.random()<.5?'#ffb020':'#ff4136'});
  if(Math.random()<.3)drops.push({yaw:e.yaw,pitch:e.pitch,life:14});
  ui();
@@ -362,10 +399,16 @@ function raycast(ox,oy){
  let best=null,bd=1e9;
  for(const e of enemies){
   if(e.dead||e.dx===undefined)continue;
+  if(e.real){
+   const px=W/2+ox*ppd(),py=CY()-oy*ppd(),b=e.box;
+   if(px>=b.x&&px<=b.x+b.w&&py>=b.y&&py<=b.y+b.h&&e.dist<bd){bd=e.dist;best=e}
+   continue;
+  }
   const r=TYPES[e.t].r*e.sc;
   if(Math.hypot(e.dx-ox,e.dy-oy)<=r&&e.dist<bd){bd=e.dist;best=e}
  }
  if(!best)return null;
+ if(best.real)return {e:best,head:(CY()-oy*ppd())<best.box.y+best.box.h*.22};
  const r=TYPES[best.t].r*best.sc;
  return {e:best,head:Math.hypot(best.dx-ox,(best.dy-oy)+r*.45)<r*.4};
 }
@@ -376,7 +419,7 @@ function explode(ix,iy,s,col){
  for(const e of enemies){
   if(e.dead||e.dx===undefined)continue;
   const d=Math.hypot(e.dx-ix,e.dy-iy);
-  if(d<=s.r+TYPES[e.t].r*e.sc*.5)damage(e,s.dmg*(1-Math.min(1,d/(s.r*1.4))*.5),false);
+  if(d<=s.r+(e.real?e.rdeg:TYPES[e.t].r*e.sc)*.5)damage(e,s.dmg*(1-Math.min(1,d/(s.r*1.4))*.5),false);
  }
 }
 function fire(now){
@@ -553,6 +596,22 @@ function drawEnemy(e,t){
  ctx.fillStyle=e.hp/e.max>.5?'#35e0c2':e.hp/e.max>.25?'#ffb020':'#ff4136';
  ctx.fillRect(x-bw/2,y-r-16,bw*Math.max(0,e.hp/e.max),5);
  if(st){ctx.fillStyle='#5aa8ff';ctx.font='700 12px Tajawal';ctx.textAlign='center';ctx.fillText('مشلول',x,y-r-22)}
+}
+function drawPerson(e){
+ const b=e.box,dead=e.dead,hit=e.flash>0,col=dead?'#9aa8b6':hit?'#fff':'#ff4136';
+ ctx.save();ctx.strokeStyle=col;ctx.lineWidth=hit?4:2.5;ctx.lineCap='round';
+ const c=Math.max(8,Math.min(28,b.w*.25,b.h*.25));
+ ctx.beginPath();
+ for(const[x,y,sx,sy]of[[b.x,b.y,1,1],[b.x+b.w,b.y,-1,1],[b.x,b.y+b.h,1,-1],[b.x+b.w,b.y+b.h,-1,-1]]){ctx.moveTo(x,y+sy*c);ctx.lineTo(x,y);ctx.lineTo(x+sx*c,y)}
+ ctx.stroke();
+ const mx=b.x+b.w/2,by=Math.max(34,b.y-8),bw=Math.max(60,Math.min(b.w,160));
+ // marker pointing at the person
+ ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(mx,by);ctx.lineTo(mx-9,by-14);ctx.lineTo(mx+9,by-14);ctx.closePath();ctx.fill();
+ ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(mx-bw/2,by-22,bw,5);
+ ctx.fillStyle=dead?'#9aa8b6':e.hp/e.max>.5?'#35e0c2':e.hp/e.max>.25?'#ffb020':'#ff4136';
+ ctx.fillRect(mx-bw/2,by-22,bw*Math.max(0,e.hp/e.max),5);
+ ctx.fillStyle='#fff';ctx.font='700 12px Tajawal';ctx.textAlign='center';ctx.fillText(dead?'أُصيب':'هدف',mx,by-27);
+ ctx.restore();
 }
 function tri(x,y,dir,col){ // dir: 0 right,1 left,2 down,3 up
  ctx.fillStyle=col;ctx.beginPath();
@@ -743,8 +802,16 @@ function frame(now){
  const rb=$('reloadBar');
  if(P.reloadDur>0){rb.style.opacity=1;$('reloadFill').style.width=Math.min(100,(performance.now()-P.reloadStart)/P.reloadDur*100)+'%'}else rb.style.opacity=0;
  const k=ppd(),cx=W/2,cy=CY();
+ detectPeople(now);
  let alive=0;
  for(const e of enemies){
+  if(e.real){
+   if(now-e.seen>900){e.gone=1;continue}
+   if(e.dead&&performance.now()-e.deadAt>2500){e.dead=0;e.hp=e.max}
+   if(e.flash>0)e.flash-=dt*6;
+   const b=e.box;e.sx=b.x+b.w/2;e.sy=b.y+b.h/2;e.dx=(e.sx-cx)/k;e.dy=(cy-e.sy)/k;e.rdeg=Math.max(b.w,b.h)/2/k;e.dist=Math.hypot(e.dx,e.dy);
+   continue;
+  }
   if(e.dead)continue;alive++;
   const T=TYPES[e.t];
   if(e.stun>0)e.stun-=dt;else{
@@ -757,11 +824,13 @@ function frame(now){
   e.dx=wrap(e.yaw-P.yaw);e.dy=e.pitch+bob-P.pitch;e.dist=Math.abs(e.dx)+Math.abs(e.dy)*.1+e.sc;
   e.sx=cx+e.dx*k;e.sy=cy-e.dy*k;
  }
- const vis=enemies.filter(e=>!e.dead&&Math.abs(e.dx)<P.fov*.8).sort((a,b)=>a.sc-b.sc);
+ if(enemies.some(e=>e.gone))enemies=enemies.filter(e=>!e.gone);
+ const vis=enemies.filter(e=>!e.dead&&!e.real&&Math.abs(e.dx)<P.fov*.8).sort((a,b)=>a.sc-b.sc);
  for(const e of vis)drawEnemy(e,now);
+ for(const e of enemies)if(e.real)drawPerson(e);
  // off-screen red triangles
  for(const e of enemies){
-  if(e.dead)continue;
+  if(e.dead||e.real)continue;
   const col=e.charge>0?'#ff4136':'rgba(255,60,50,.9)';
   const offX=e.sx<0||e.sx>W,offY=e.sy<0||e.sy>H;
   if(!offX&&!offY)continue;
@@ -809,12 +878,13 @@ function frame(now){
  ctx.fillStyle='rgba(255,255,255,.92)';ctx.fillRect(cx-1,cy-1,3,3);
  if(now<hitMark){ctx.strokeStyle='#fff';ctx.beginPath();for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]]){ctx.moveTo(cx+a*8,cy+b*8);ctx.lineTo(cx+a*16,cy+b*16)}ctx.stroke()}
  if(P.aim&&w.scope&&!P.reloadDur)drawScope();else drawGun();
- if(alive===0&&!P.waiting){
+ if((P.waveKills||0)>=3+P.wave&&!P.waiting){
+  P.waveKills=0;
   P.waiting=true;toast('تم تطهير الموجة!',1800);P.score+=P.wave*250;P.hp=Math.min(100,P.hp+25);
   P.grenade=Math.min(5,P.grenade+1);P.stun=Math.min(5,P.stun+1);
   P.ammo.forEach((a,i)=>{const ww=WEAPONS[i];if(ww.res!==Infinity&&!ww.melee)a.res=Math.min(ww.res,a.res+Math.ceil(ww.res*.4))});
   ui();
-  setTimeout(()=>{if(!P.running)return;P.wave++;enemies=enemies.filter(e=>!e.dead);spawnWave();P.waiting=false;ui()},2200);
+  setTimeout(()=>{if(!P.running)return;P.wave++;spawnWave();P.waiting=false;ui()},2200);
  }
 }
 requestAnimationFrame(frame);
@@ -978,7 +1048,7 @@ function showMenu(){
 /* ---------- Flow ---------- */
 function newGame(startId){
  Object.assign(P,{hp:100,score:0,wave:1,grenade:3,stun:3,aim:false,fov:70,reloadT:0,reloadDur:0,waiting:false,fireHeld:false,paused:false,
-  ammo:fresh(),running:true,cur:widx(startId||loadout.primary)});
+  ammo:fresh(),waveKills:0,running:true,cur:widx(startId||loadout.primary)});
  look.oy=0;look.op=0;gyro.base=null;gsec=0;$('timer').textContent='00:00';
  enemies=[];fx=[];drops=[];buildSlots();spawnWave();ui();
 }
@@ -992,13 +1062,14 @@ async function startGame(startId){
  if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();
  await goLandscape();document.body.classList.add('playing');await enableSensors();
  const ok=await enableCamera();
+ loadDetector();
  $('menu').classList.add('hide');$('game').classList.remove('hide');resize();newGame(startId);
  if(!ok&&!camOn){$('btnCam').classList.remove('hide');toast(camMsg(),4000)}
 }
 $('go').addEventListener('click',async()=>{$('go').disabled=true;await startGame();$('go').disabled=false});
 $('again').addEventListener('click',()=>{$('over').classList.add('hide');newGame()});
 let gsec=0,torchOn=false;
-setInterval(()=>{if(P.running&&!P.paused){gsec++;$('timer').textContent=String(Math.floor(gsec/60)).padStart(2,'0')+':'+String(gsec%60).padStart(2,'0')}},1000);
+setInterval(()=>{if(P.running&&!P.paused){gsec++;if(gsec>=180){gameOver();return}$('timer').textContent=String(Math.floor(gsec/60)).padStart(2,'0')+':'+String(gsec%60).padStart(2,'0')}},1000);
 $('btnTorch').addEventListener('click',()=>{
  torchOn=!torchOn;$('btnTorch').classList.toggle('on',torchOn);
  let hw=false;try{hw=!!(camTrack&&camTrack.getCapabilities&&camTrack.getCapabilities().torch)}catch(e){}
