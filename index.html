@@ -21,16 +21,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .hud{position:fixed;pointer-events:none}
 .rb{position:fixed;width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.8);background:rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;top:var(--st)}
 .rb svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round}
-#btnPause{left:var(--sl)}#btnSnd{left:calc(var(--sl) + 48px)}
+#btnPause{left:var(--sl)}#btnSnd{display:none}#btnTorch{right:var(--sr)}#btnTorch.on{background:rgba(255,255,255,.35)}
+#timer{position:fixed;top:calc(var(--st) + 10px);left:calc(var(--sl) + 48px);font:700 13px 'Tajawal',sans-serif;direction:ltr;text-shadow:0 1px 4px #000;pointer-events:none}
 #waveBadge{top:var(--st);left:50%;transform:translateX(-50%);background:rgba(10,14,18,.78);border-radius:4px;padding:5px 16px 4px 14px;border-right:3px solid #2ee27a;text-align:center;font-style:italic;font-weight:900;font-size:16px;line-height:1.1}
 #waveBadge small{display:block;font-size:10px;font-weight:500;opacity:.75;font-style:normal}
-#ammoHud{top:var(--st);right:var(--sr);text-align:right;direction:ltr;width:60px}
-#ammoNum{font-weight:900;font-size:22px;text-shadow:0 2px 6px #000}
+#ammoHud{top:calc(var(--st) + 50px);right:var(--sr);text-align:right;direction:ltr;width:60px}
+#ammoNum{font-weight:700;font-size:20px;text-shadow:0 2px 6px #000}
 #ammoNum span{font-size:12px;opacity:.75;font-weight:700}
 #ammoNum.empty #mag{color:var(--red)}
-#segs{display:flex;flex-direction:column-reverse;gap:2px;margin:6px 0 0 auto;width:15px}
-#segs i{display:block;height:5px;background:rgba(255,255,255,.2)}
-#segs i.f{background:#e8eef3}
+#segs{display:flex;flex-direction:column-reverse;gap:3px;margin:6px 0 0 auto;width:14px}
+#segs i{display:block;height:4px;background:rgba(255,255,255,.28)}
+#segs i.f{background:#f2f2f2}
 #reloadBar{height:3px;background:rgba(255,255,255,.2);margin-top:6px;opacity:0}
 #reloadFill{height:100%;width:0;background:var(--amber)}
 #hpHud{left:var(--sl);top:calc(var(--st) + 56px);width:34px;text-align:center}
@@ -40,14 +41,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .ctl{position:fixed;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(255,255,255,.05);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:700;font-style:italic;font-size:12px;letter-spacing:.3px}
 .ctl svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ctl.on{background:rgba(255,255,255,.25)}.ctl.dis{opacity:.35}
-#fire{right:calc(var(--sr) + 36px);bottom:calc(var(--sb) + 52px);width:96px;height:96px}
-#aim{left:calc(var(--sl) + 36px);bottom:calc(var(--sb) + 52px);width:96px;height:96px}
-#reload{right:calc(var(--sr) + 142px);bottom:calc(var(--sb) + 26px);width:54px;height:54px;font-size:10px}
-#g1{left:calc(var(--sl) + 146px);bottom:calc(var(--sb) + 26px);width:54px;height:54px;font-size:11px}
-#g2{left:calc(var(--sl) + 146px);bottom:calc(var(--sb) + 86px);width:54px;height:54px;font-size:11px}
+#fire{right:calc(var(--sr) + 30px);bottom:calc(var(--sb) + 40px);width:84px;height:84px;font-style:normal;letter-spacing:1px}
+#aim{left:calc(var(--sl) + 30px);bottom:calc(var(--sb) + 40px);width:84px;height:84px;font-style:normal;letter-spacing:1px}
+#reload{right:calc(var(--sr) + 124px);bottom:calc(var(--sb) + 30px);width:46px;height:46px;font-size:0}
+#g1{left:calc(var(--sl) + 47px);bottom:calc(var(--sb) + 134px);width:50px;height:50px;font-size:11px}
+#g2{left:calc(var(--sl) + 107px);bottom:calc(var(--sb) + 134px);width:50px;height:50px;font-size:11px}
+#g1n,#g2n{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:#fff;color:#111;font:900 11px 'Tajawal',sans-serif;display:flex;align-items:center;justify-content:center;font-style:normal}
 #g1n,#g2n{direction:ltr}
 #slots{position:fixed;bottom:var(--sb);left:50%;transform:translateX(-50%);display:flex;gap:8px;direction:ltr}
-.slot{width:92px;height:48px;border-radius:8px;border:1px solid var(--line);background:rgba(10,14,22,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;font-weight:700;gap:1px}
+.slot{width:78px;height:40px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(10,14,22,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;font-weight:700;gap:1px}
 .slot img{height:22px;max-width:76px;object-fit:contain;pointer-events:none}
 .slot.on{border-color:var(--amber);background:rgba(255,176,32,.16);color:var(--amber)}
 .slot.empty{opacity:.45}
@@ -132,16 +134,18 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 
 <div id="game" class="hide">
   <div class="rb" id="btnPause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></div>
+  <span id="timer">00:00</span>
+  <div class="rb" id="btnTorch"><svg viewBox="0 0 24 24"><path d="M9 3h6v4l-1.5 2v11a1.5 1.5 0 01-3 0V9L9 7V3z"/><path d="M12 12v3"/></svg></div>
   <div class="rb" id="btnSnd"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7"/></svg></div>
   <div class="hud" id="waveBadge"><span>الموجة <span id="wave">1</span></span><small>النقاط <span id="score">0</span></small></div>
   <div class="hud" id="ammoHud"><div id="ammoNum"><b id="mag">0</b><span>/<i id="res" style="font-style:normal">0</i></span></div><div id="segs"></div><div id="reloadBar"><div id="reloadFill"></div></div></div>
   <div class="hud" id="hpHud"><div id="hpn">100</div><div id="hpTrack"><div id="hpfill"></div></div></div>
   <div id="noammo"></div>
-  <div class="ctl" id="aim">تصويب</div>
-  <div class="ctl" id="g1"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><path d="M10 8V5h4v3M14 5l3-2"/></svg><span id="g1n">×3</span></div>
-  <div class="ctl" id="g2"><svg viewBox="0 0 24 24"><path d="M13 2L5 13h6l-1 9 8-12h-6z"/></svg><span id="g2n">×3</span></div>
+  <div class="ctl" id="aim">AIM</div>
+  <div class="ctl" id="g1"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><path d="M10 8V5h4v3M14 5l3-2"/></svg><span id="g1n">3</span></div>
+  <div class="ctl" id="g2"><svg viewBox="0 0 24 24"><path d="M13 2L5 13h6l-1 9 8-12h-6z"/></svg><span id="g2n">3</span></div>
   <div class="ctl" id="reload"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 10-2.5 5.8M20 5v5h-5"/></svg>تعبئة</div>
-  <div class="ctl" id="fire">إطلاق</div>
+  <div class="ctl" id="fire">FIRE</div>
   <div id="slots"></div>
   <div id="toast"></div>
 </div>
@@ -181,7 +185,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
   </section>
 </div>
 
-<div class="screen hide" id="pause"><h1>متوقفة</h1><div class="btns"><button class="btn" id="resume">متابعة</button><button class="btn ghost" id="restart">إعادة</button><button class="btn ghost" id="toMenu">القائمة</button></div></div>
+<div class="screen hide" id="pause"><h1>متوقفة</h1><div class="btns"><button class="btn" id="resume">متابعة</button><button class="btn ghost" id="btnSnd2">الصوت: تشغيل</button><button class="btn ghost" id="restart">إعادة</button><button class="btn ghost" id="toMenu">القائمة</button></div></div>
 <div class="screen hide" id="over"><h1>انتهت اللعبة</h1><p id="final"></p><div class="btns"><button class="btn" id="again">العب مرة أخرى</button><button class="btn ghost" id="toMenu2">القائمة</button></div></div>
 <div id="rotate"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>أدر الجوال إلى الوضع الأفقي</div>
 
@@ -253,7 +257,7 @@ function ui(){
  [...segs.children].forEach((s,i)=>s.classList.toggle('f',i<fill));
  $('score').textContent=P.score;$('wave').textContent=P.wave;$('hpn').textContent=Math.max(0,Math.ceil(P.hp));
  const f=$('hpfill');f.style.height=Math.max(0,P.hp)+'%';f.style.background=P.hp>50?'#fff':P.hp>25?'#ffb020':'#ff4136';
- $('g1n').textContent='×'+P.grenade;$('g2n').textContent='×'+P.stun;
+ $('g1n').textContent=P.grenade;$('g2n').textContent=P.stun;
  $('g1').classList.toggle('dis',P.grenade<=0);$('g2').classList.toggle('dis',P.stun<=0);
  document.querySelectorAll('.slot').forEach(e=>{const i=+e.dataset.i,aa=P.ammo[i],ww=WEAPONS[i];
   e.classList.toggle('on',i===P.cur);e.classList.toggle('empty',!ww.melee&&aa.mag===0&&aa.res===0)});
@@ -437,11 +441,12 @@ async function enableSensors(){
   addEventListener('deviceorientation',onOri,true);sensorsOn=true;
  }catch(e){}
 }
+let camTrack=null;
 async function enableCamera(){
  if(camOn||camTried)return camOn;camTried=true;
  try{
   const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
-  const v=$('cam');v.srcObject=s;await v.play();camOn=true;
+  const v=$('cam');v.srcObject=s;await v.play();camOn=true;camTrack=s.getVideoTracks()[0];
  }catch(e){}
  return camOn;
 }
@@ -690,7 +695,7 @@ function showMenu(){
 function newGame(startId){
  Object.assign(P,{hp:100,score:0,wave:1,grenade:3,stun:3,aim:false,fov:70,reloadT:0,reloadDur:0,waiting:false,fireHeld:false,paused:false,
   ammo:fresh(),running:true,cur:widx(startId||loadout.primary)});
- look.oy=0;look.op=0;gyro.base=null;
+ look.oy=0;look.op=0;gyro.base=null;gsec=0;$('timer').textContent='00:00';
  enemies=[];fx=[];drops=[];buildSlots();spawnWave();ui();
 }
 function gameOver(){
@@ -708,6 +713,15 @@ async function startGame(startId){
 }
 $('go').addEventListener('click',async()=>{$('go').disabled=true;await startGame();$('go').disabled=false});
 $('again').addEventListener('click',()=>{$('over').classList.add('hide');newGame()});
+let gsec=0,torchOn=false;
+setInterval(()=>{if(P.running&&!P.paused){gsec++;$('timer').textContent=String(Math.floor(gsec/60)).padStart(2,'0')+':'+String(gsec%60).padStart(2,'0')}},1000);
+$('btnTorch').addEventListener('click',()=>{
+ torchOn=!torchOn;$('btnTorch').classList.toggle('on',torchOn);
+ let hw=false;try{hw=!!(camTrack&&camTrack.getCapabilities&&camTrack.getCapabilities().torch)}catch(e){}
+ if(hw){camTrack.applyConstraints({advanced:[{torch:torchOn}]}).catch(()=>{})}
+ else $('cam').style.filter=torchOn?'brightness(1.5) contrast(1.05)':'';
+});
+$('btnSnd2').addEventListener('click',()=>{P.muted=!P.muted;$('btnSnd2').textContent='الصوت: '+(P.muted?'متوقف':'تشغيل')});
 homeUpdate();
 })();
 </script>
