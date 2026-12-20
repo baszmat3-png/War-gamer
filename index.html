@@ -141,7 +141,20 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #rotate{position:fixed;inset:0;z-index:20;background:#0a1626;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-size:20px;font-weight:900;text-align:center;padding:20px}
 #rotate svg{width:84px;height:84px;fill:none;stroke:var(--amber);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;animation:rot 2.2s ease-in-out infinite}
 @keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
-@media (orientation:portrait){#rotate{display:flex}}
+@keyframes rotIn{to{opacity:1}}
+@media (orientation:portrait){
+ /* rotate hint only while playing, and only if auto-rotation did not take effect */
+ body.playing #rotate{display:flex;opacity:0;animation:rotIn .3s 1.8s forwards}
+ /* menu / login usable in portrait */
+ #nav{height:auto;flex-wrap:wrap;gap:6px;padding-bottom:6px}
+ #tabs{position:static;transform:none;order:3;width:100%;justify-content:center}
+ #homeRow{flex-direction:column;justify-content:center;gap:16px;text-align:center}
+ #homeLeft{flex:0 0 auto;align-items:center}
+ #homeImg{max-width:100%;order:-1;flex:0 0 auto}
+ #homeImg img{max-height:150px}
+ #armTop{flex-direction:column;overflow-y:auto;touch-action:pan-y}
+ #armRight{width:100%}
+}
 @media (max-height:380px){#vHome h1{font-size:34px}#armName{font-size:24px}.wc{height:66px}}
 </style>
 </head>
@@ -958,6 +971,10 @@ function showView(v){
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>showView(t.dataset.v)));
 function showMenu(){
  P.running=false;P.paused=false;$('game').classList.add('hide');$('menu').classList.remove('hide');homeUpdate();showView('vHome');
+ document.body.classList.remove('playing');
+ try{screen.orientation.unlock()}catch(e){}
+ try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}
+ setTimeout(resize,300);
 }
 
 /* ---------- Flow ---------- */
@@ -975,7 +992,7 @@ function gameOver(){
 }
 async function startGame(startId){
  if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();
- await goLandscape();await enableSensors();
+ await goLandscape();document.body.classList.add('playing');await enableSensors();
  const ok=await enableCamera();
  $('menu').classList.add('hide');$('game').classList.remove('hide');resize();newGame(startId);
  if(!ok&&!camOn){$('btnCam').classList.remove('hide');toast(camMsg(),4000)}
