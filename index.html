@@ -518,13 +518,31 @@ function hexA(h,a){const s=h.slice(1),n=parseInt(s.length===3?s.replace(/./g,'$&
 /* per weapon: [gripX,gripY, supportX,supportY] as fractions of the weapon image */
 const GRIP={pistol:[.68,.68,.60,.84],smg:[.60,.62,.22,.30],carbine:[.65,.63,.30,.48],launcher:[.61,.78,.23,.72],minigun:[.88,.22,.60,.58],
  plasma_cannon:[.72,.77,.30,.70],plasma_rifle:[.65,.75,.25,.62],rpg:[.49,.76,.28,.80],shotgun:[.70,.75,.38,.55],sniper:[.77,.80,.40,.75],katana:[.93,.5,.82,.5],bow:[.5,.5,null,null]};
-const GL={d:'#1b1e23',m:'#272c33',h:'#3c4550',st:'#0c0e11',strap:'#434a38'};
+const GL={d:'#23251f',m:'#383a30',h:'#575a49',st:'#0b0c09',strap:'#1a1b17'};
+let CAMO=null;
+function camoPat(){
+ if(CAMO)return CAMO;
+ const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d');
+ x.fillStyle='#4a4f38';x.fillRect(0,0,96,96);
+ const cols=['#2f3326','#6a6a4c','#1f221a','#3d3a2a'];let seed=7;const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ for(let i=0;i<46;i++){x.fillStyle=cols[i%4];x.beginPath();
+  const cx=r()*96,cy=r()*96,rx=6+r()*14,ry=4+r()*9,a=r()*3;
+  for(const ox of[-96,0,96])for(const oy of[-96,0,96]){x.save();x.translate(cx+ox,cy+oy);x.rotate(a);x.beginPath();x.ellipse(0,0,rx,ry,0,0,7);x.fill();x.restore()}}
+ CAMO=ctx.createPattern(c,'repeat');return CAMO;
+}
 function rr(x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h)}
 function arm(x0,y0,x1,y1,w){
  ctx.save();ctx.lineCap='round';
- const g=ctx.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,'#2d343c');g.addColorStop(1,'#101317');
- ctx.strokeStyle=g;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
- ctx.strokeStyle='rgba(255,255,255,.07)';ctx.lineWidth=w*.14;ctx.beginPath();ctx.moveTo(x0,y0-w*.22);ctx.lineTo(x1,y1-w*.22);ctx.stroke();
+ ctx.strokeStyle=camoPat();ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
+ const g=ctx.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,'rgba(0,0,0,.05)');g.addColorStop(1,'rgba(0,0,0,.6)');
+ ctx.strokeStyle=g;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
+ const ang=Math.atan2(y1-y0,x1-x0);
+ ctx.translate(x0,y0);ctx.rotate(ang);
+ /* skin at the wrist, then sleeve cuff strap */
+ ctx.fillStyle='#b08a6c';rr(w*.5,-w*.34,w*.2,w*.68,w*.05);ctx.fill();
+ ctx.fillStyle=GL.strap;rr(w*.78,-w*.52,w*.22,w*1.04,w*.05);ctx.fill();
+ ctx.fillStyle='#555';rr(w*.84,-w*.1,w*.1,w*.2,2);ctx.fill();
+ ctx.strokeStyle='rgba(255,255,255,.08)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(w*1.2,-w*.5);ctx.lineTo(w*1.2,w*.5);ctx.stroke();
  ctx.restore();
 }
 function fist(px,py,ang,hs,pinch){
