@@ -1,6 +1,7 @@
 // Static server + accounts (numeric player ID + Google) + leaderboard API (no dependencies). Run: node server.js
 // Env: PORT, GOOGLE_CLIENT_ID (enables "Continue with Google"),
 //      SUPABASE_URL + SUPABASE_SERVICE_KEY (unified Supabase DB; tables wg_players/wg_sessions/wg_scores),
+//      ADMIN_PASSWORD (enables the /admin dashboard; leave unset to disable it),
 //      SCORES_FILE / USERS_FILE (JSON-file fallback when Supabase is not configured)
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const PORT=process.env.PORT||3000;
@@ -25,6 +26,16 @@ async function sb(method,pathq,body,prefer){
  if(!r.ok)throw new Error('db '+r.status);
  const t=await r.text();return t?JSON.parse(t):null;
 }
+async function sbCount(table,filter){
+ const r=await fetch(SB_URL+'/rest/v1/'+table+'?select=*'+(filter?'&'+filter:'')+'&limit=1',{headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,Prefer:'count=exact'}});
+ if(!r.ok)throw new Error('db '+r.status);
+ const m=/\/(\d+)$/.exec(r.headers.get('content-range')||'');return m?+m[1]:0;
+}
+function aggStats(players,google,scoreRows,sessions,rows){
+ const weapons={};let bw=0,bs=0,sw=0;
+ for(const r of rows){weapons[r.weapon]=(weapons[r.weapon]||0)+1;bw=Math.max(bw,r.wave);bs=Math.max(bs,r.score);sw+=r.wave}
+ return{players,google,scores:scoreRows,sessions,weapons,bestWave:bw,bestScore:bs,avgWave:rows.length?Math.round(sw/rows.length*10)/10:0};
+}
 const rowUser=r=>r&&{id:r.id,name:r.name,salt:r.salt,hash:r.hash,g:r.google_sub};
 const SBStore={
  async user(id){return rowUser((await sb('GET','wg_players?id=eq.'+enc(id)+'&select=*'))[0])},
@@ -39,7 +50,23 @@ const SBStore={
  async session(h){const r=(await sb('GET','wg_sessions?token_hash=eq.'+enc(h)+'&select=wg_players(*)'))[0];return r&&rowUser(r.wg_players)},
  async delSession(h){await sb('DELETE','wg_sessions?token_hash=eq.'+enc(h),undefined,'return=minimal')},
  async top(){return(await sb('GET','wg_scores?select=player_id,wave,score,weapon,wg_players(name)&order=wave.desc,score.desc&limit=50')).map(r=>({id:r.player_id,name:r.wg_players?r.wg_players.name:'?',wave:r.wave,score:r.score,weapon:r.weapon}))},
- async submit(me,rec){await sb('POST','rpc/wg_submit_score',{p_id:me.id,p_wave:rec.wave,p_score:rec.score,p_weapon:rec.weapon})}
+ async submit(me,rec){await sb('POST','rpc/wg_submit_score',{p_id:me.id,p_wave:rec.wave,p_score:rec.score,p_weapon:rec.weapon})},
+ /* admin */
+ async stats(){
+  const[a,b,c,d,rows]=await Promise.all([sbCount('wg_players'),sbCount('wg_players','google_sub=not.is.null'),sbCount('wg_scores'),sbCount('wg_sessions'),sb('GET','wg_scores?select=wave,score,weapon&limit=5000')]);
+  return aggStats(a,b,c,d,rows||[]);
+ },
+ async players(q){
+  let f='wg_players?select=id,name,google_sub,hash,wg_scores(wave,score,weapon)&limit=200';
+  if(q)f+=/^\d+$/.test(q)?'&id=eq.'+enc(q):'&name=ilike.'+enc('*'+q.replace(/[*,()]/g,'')+'*');
+  return(await sb('GET',f)).map(r=>{const s=[].concat(r.wg_scores||[]).sort((x,y)=>y.wave-x.wave||y.score-x.score)[0];
+   return{id:r.id,name:r.name,google:!!r.google_sub,pw:!!r.hash,wave:s?s.wave:0,score:s?s.score:0,weapon:s?s.weapon:''}});
+ },
+ async setPw(id,salt,hash){await sb('PATCH','wg_players?id=eq.'+enc(id),{salt,hash},'return=minimal')},
+ async kick(id){await sb('DELETE','wg_sessions?player_id=eq.'+enc(id),undefined,'return=minimal')},
+ async delScore(id){await sb('DELETE','wg_scores?player_id=eq.'+enc(id),undefined,'return=minimal')},
+ async delPlayer(id){await this.delScore(id);await this.kick(id);await sb('DELETE','wg_players?id=eq.'+enc(id),undefined,'return=minimal')},
+ async resetScores(){await sb('DELETE','wg_scores?player_id=not.is.null',undefined,'return=minimal')}
 };
 let DB={users:{},google:{},sessions:{}};   // file mode: users[id]={id,name,salt,hash,g,created} ; google[sub]=id ; sessions[sha256(token)]={id,t}
 if(!USE_SB)try{const d=JSON.parse(fs.readFileSync(UFILE,'utf8'));DB=Object.assign(DB,d)}catch(e){}
@@ -62,7 +89,26 @@ const FileStore={
   if(i<0)scores.push(r);else if(better(r,scores[i]))scores[i]=r;
   if(scores.length>2000)scores=scores.sort((a,b)=>b.wave-a.wave||b.score-a.score).slice(0,1000);
   save();
- }
+ },
+ /* admin */
+ async stats(){
+  const us=Object.values(DB.users);
+  return aggStats(us.length,us.filter(u=>u.g).length,scores.length,Object.keys(DB.sessions).length,scores);
+ },
+ async players(q){
+  const best={};for(const s of scores)if(!best[s.id]||better(s,best[s.id]))best[s.id]=s;
+  const ql=(q||'').toLowerCase();
+  return Object.values(DB.users).filter(u=>!ql||u.id===q||String(u.name).toLowerCase().includes(ql)).slice(0,200)
+   .map(u=>{const s=best[u.id];return{id:u.id,name:u.name,google:!!u.g,pw:!!u.hash,wave:s?s.wave:0,score:s?s.score:0,weapon:s?s.weapon:''}});
+ },
+ async setPw(id,salt,hash){if(DB.users[id]){DB.users[id].salt=salt;DB.users[id].hash=hash;saveU()}},
+ async kick(id){for(const[h,s]of Object.entries(DB.sessions))if(s.id===id)delete DB.sessions[h];saveU()},
+ async delScore(id){scores=scores.filter(s=>s.id!==id);save()},
+ async delPlayer(id){
+  const u=DB.users[id];await this.delScore(id);await this.kick(id);
+  if(u){if(u.g)delete DB.google[u.g];delete DB.users[id];saveU()}
+ },
+ async resetScores(){scores=[];save()}
 };
 const store=USE_SB?SBStore:FileStore;
 console.log('storage:',USE_SB?'Supabase':'local JSON files');
@@ -89,6 +135,9 @@ async function verifyGoogle(cred){
  return p;
 }
 
+const ADMIN_PW=(process.env.ADMIN_PASSWORD||'').trim();
+const adminTok=new Map();   // admin session token -> expiry (ms)
+const adminOk=req=>{const t=String(req.headers['x-admin-token']||''),e=adminTok.get(t);if(e&&e>Date.now())return true;adminTok.delete(t);return false};
 const WEAPONS=new Set(['pistol','smg','carbine','shotgun','sniper','minigun','launcher','rpg','plasma_rifle','plasma_cannon','katana','bow']);
 const better=(a,b)=>a.wave>b.wave||(a.wave===b.wave&&a.score>b.score);
 function send(res,code,obj){res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj))}
@@ -99,7 +148,36 @@ function body(req,res,cb){
 }
 http.createServer((req,res)=>{
  const u=new URL(req.url,'http://x');
- if(u.pathname==='/api/config')return send(res,200,{google:GCID});
+if(u.pathname==='/api/config')return send(res,200,{google:GCID});
+ if(u.pathname.startsWith('/api/admin/')){
+  if(!ADMIN_PW)return send(res,503,{error:'noadmin'});
+  const ep=u.pathname.slice(11);
+  if(ep==='login'&&req.method==='POST'){
+   if(limited(req))return send(res,429,{error:'rate'});
+   return body(req,res,async d=>{
+    if(!crypto.timingSafeEqual(Buffer.from(sha(String(d.password||''))),Buffer.from(sha(ADMIN_PW))))return send(res,401,{error:'login'});
+    const tok=crypto.randomBytes(24).toString('hex');adminTok.set(tok,Date.now()+12*3600e3);
+    if(adminTok.size>50)for(const[k,v]of adminTok)if(v<Date.now())adminTok.delete(k);
+    send(res,200,{token:tok});
+   });
+  }
+  if(!adminOk(req))return send(res,401,{error:'auth'});
+  if(ep==='stats'&&req.method==='GET')return store.stats().then(st=>send(res,200,Object.assign(st,{storage:USE_SB?'Supabase':'ملفات محلية',googleOn:!!GCID,uptime:Math.round(process.uptime())}))).catch(()=>send(res,500,{error:'db'}));
+  if(ep==='players'&&req.method==='GET')return store.players(String(u.searchParams.get('q')||'').slice(0,40).trim()).then(l=>send(res,200,l)).catch(()=>send(res,500,{error:'db'}));
+  if(ep==='player'&&req.method==='POST')return body(req,res,async d=>{
+   const id=String(d.id||'').replace(/\D/g,'').slice(0,8),us=await store.user(id);
+   if(!us)return send(res,404,{error:'nouser'});
+   if(d.action==='rename'){const n=cleanName(d.name);if(!n)return send(res,400,{error:'bad'});await store.rename(id,n)}
+   else if(d.action==='resetpw'){const pw=String(d.password||'');if(pw.length<6||pw.length>100)return send(res,400,{error:'bad'});const salt=crypto.randomBytes(16).toString('hex');await store.setPw(id,salt,await scrypt(pw,salt));await store.kick(id)}
+   else if(d.action==='kick')await store.kick(id);
+   else if(d.action==='delscore')await store.delScore(id);
+   else if(d.action==='delete')await store.delPlayer(id);
+   else return send(res,400,{error:'bad'});
+   send(res,200,{ok:1});
+  });
+  if(ep==='reset-scores'&&req.method==='POST')return body(req,res,async d=>{if(d.confirm!=='RESET')return send(res,400,{error:'bad'});await store.resetScores();send(res,200,{ok:1})});
+  return send(res,404,{error:'nf'});
+ }
  if(u.pathname==='/api/me'&&req.method==='GET'){return authUser(req).then(me=>me?send(res,200,pub(me)):send(res,401,{error:'auth'})).catch(()=>send(res,500,{error:'db'}))}
  if(u.pathname==='/api/register'&&req.method==='POST'){
   if(limited(req))return send(res,429,{error:'rate'});
@@ -148,7 +226,7 @@ http.createServer((req,res)=>{
   }
   return send(res,405,{error:'method'});
  }
- let p=decodeURIComponent(u.pathname);if(p==='/')p='/index.html';
+ let p=decodeURIComponent(u.pathname);if(p==='/')p='/index.html';if(p==='/admin')p='/admin.html';
  const f=path.normalize(path.join(__dirname,p));
  if(!f.startsWith(__dirname)||/server\.js|scores\.json|users\.json|package\.json|\.git/.test(f)){res.writeHead(404);return res.end('Not found')}
  fs.readFile(f,(err,data)=>{

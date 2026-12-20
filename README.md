@@ -29,5 +29,6 @@ node server.js
 | `SUPABASE_URL` | رابط المشروع `https://<ref>.supabase.co` |
 | `SUPABASE_SERVICE_KEY` | مفتاح `service_role` (سرّي، للخادم فقط) |
 | `GOOGLE_CLIENT_ID` | OAuth Client ID من Google Cloud (Web) — أضف رابط الموقع ضمن Authorized JavaScript origins |
+| `ADMIN_PASSWORD` | كلمة مرور لوحة التحكم على المسار `/admin` (إن لم تُضبط تبقى اللوحة معطّلة) |
 
 بدون متغيرات Supabase يعمل الخادم بملفات JSON محلية (`users.json` / `scores.json`) وهي تُمسح مع كل نشر جديد على Railway.

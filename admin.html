@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>لوحة التحكم - ساحة التصويب</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a1626;--panel:#0f2038;--line:rgba(160,200,255,.2);--amber:#ffb020;--green:#2ee27a;--red:#ff4136;--txt:#eef4fa;--mut:#9fb4c8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:'Tajawal',system-ui,sans-serif;min-height:100vh}
+button,input,select{font-family:inherit}
+.btn{background:var(--amber);color:#1a1200;border:0;border-radius:8px;padding:9px 16px;font-weight:900;font-size:14px;cursor:pointer}
+.btn.ghost{background:rgba(255,255,255,.08);color:#fff;border:1px solid var(--line)}
+.btn.danger{background:var(--red);color:#fff}
+.btn.sm{padding:6px 10px;font-size:12px}
+.fld{width:100%;background:#0a1830;border:1px solid var(--line);border-radius:8px;color:#fff;padding:10px 12px;font-size:15px}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+header h1{margin:0;font-size:18px;font-weight:900;color:var(--amber);flex:1}
+.badge{font-size:12px;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:20px;padding:4px 10px;color:var(--mut)}
+main{max-width:980px;margin:0 auto;padding:14px 14px 60px;display:flex;flex-direction:column;gap:18px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+h2{margin:0 0 10px;font-size:16px;font-weight:900}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.card{background:#0a1830;border:1px solid var(--line);border-radius:10px;padding:12px}
+.card b{display:block;font-size:26px;font-weight:900;color:var(--amber)}
+.card span{font-size:12px;color:var(--mut)}
+.bar{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+.bar .n{width:96px;color:var(--mut);direction:ltr;text-align:left}
+.bar .t{flex:1;background:#0a1830;border-radius:4px;height:12px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--amber)}
+.bar .c{width:36px;text-align:left;direction:ltr}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tools .fld{flex:1;min-width:160px}
+.pl{background:#0a1830;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.pl .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pl .nm{font-weight:900;font-size:15px}
+.pl .id{direction:ltr;color:var(--mut);font-size:12px}
+.pl .st{margin-inline-start:auto;font-size:13px;color:var(--mut)}
+.pl .st b{color:var(--amber)}
+.pl .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tag{font-size:11px;border-radius:4px;padding:2px 6px;background:rgba(111,227,255,.15);color:#6fe3ff}
+.empty{color:var(--mut);text-align:center;padding:16px}
+#login{max-width:340px;margin:18vh auto 0;padding:20px;display:flex;flex-direction:column;gap:12px;text-align:center}
+#login h1{margin:0;color:var(--amber);font-weight:900}
+#err{color:var(--red);min-height:20px;font-size:14px}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#000c;border:1px solid var(--line);border-radius:8px;padding:8px 16px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;z-index:20}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="login" class="hide">
+  <h1>لوحة التحكم</h1>
+  <input class="fld" id="pw" type="password" placeholder="كلمة مرور المسؤول" autocomplete="current-password">
+  <div id="err"></div>
+  <button class="btn" id="go">دخول</button>
+</div>
+
+<div id="app" class="hide">
+  <header>
+    <h1>لوحة تحكم ساحة التصويب</h1>
+    <span class="badge" id="bStore"></span>
+    <button class="btn ghost sm" id="refresh">تحديث</button>
+    <button class="btn ghost sm" id="out">خروج</button>
+  </header>
+  <main>
+    <section>
+      <h2>إحصائيات المنصة</h2>
+      <div class="cards" id="cards"></div>
+    </section>
+    <section>
+      <h2>الأسلحة الأكثر استخدامًا (أفضل نتيجة لكل لاعب)</h2>
+      <div id="weapons"></div>
+    </section>
+    <section>
+      <h2>اللاعبون</h2>
+      <div class="tools">
+        <input class="fld" id="q" placeholder="ابحث بالاسم أو برقم الـ ID">
+        <select class="fld" id="sort" style="width:auto"><option value="wave">الترتيب: أفضل موجة</option><option value="name">الترتيب: الاسم</option></select>
+      </div>
+      <div id="players"></div>
+    </section>
+    <section>
+      <h2>منطقة الخطر</h2>
+      <p style="margin:0 0 10px;color:var(--mut);font-size:13px">مسح كل نتائج المتصدرين. لا يحذف الحسابات، ولا يمكن التراجع عنه.</p>
+      <button class="btn danger" id="reset">مسح كل المتصدرين</button>
+    </section>
+  </main>
+</div>
+<div id="toast"></div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+let tok='';try{tok=sessionStorage.getItem('wg_admin')||''}catch(e){}
+const WN={pistol:'مسدس',smg:'رشاش خفيف',carbine:'كاربين',shotgun:'شوتغن',sniper:'قناصة',minigun:'ميني غن',launcher:'قاذف قنابل',rpg:'آر بي جي',plasma_rifle:'بلازما',plasma_cannon:'مدفع بلازما',katana:'كاتانا',bow:'قوس'};
+function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.opacity=0,2200)}
+async function api(path,opt){
+  opt=opt||{};
+  const r=await fetch('/api/admin/'+path,{method:opt.body?'POST':'GET',headers:Object.assign({'x-admin-token':tok},opt.body?{'Content-Type':'application/json'}:{}),body:opt.body?JSON.stringify(opt.body):undefined});
+  if(r.status===401&&path!=='login'){showLogin();throw new Error('auth')}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw Object.assign(new Error(j.error||'err'),{status:r.status,code:j.error});
+  return j;
+}
+function showLogin(msg){tok='';try{sessionStorage.removeItem('wg_admin')}catch(e){}$('app').classList.add('hide');$('login').classList.remove('hide');$('err').textContent=msg||''}
+async function login(){
+  $('err').textContent='';
+  try{const j=await api('login',{body:{password:$('pw').value}});tok=j.token;try{sessionStorage.setItem('wg_admin',tok)}catch(e){}$('pw').value='';start()}
+  catch(e){$('err').textContent=e.code==='noadmin'?'لوحة التحكم غير مفعّلة: لم يتم ضبط ADMIN_PASSWORD':e.status===429?'محاولات كثيرة، انتظر دقيقة':'كلمة المرور غير صحيحة'}
+}
+$('go').onclick=login;$('pw').onkeydown=e=>{if(e.key==='Enter')login()};
+$('out').onclick=()=>showLogin();
+$('refresh').onclick=()=>{loadStats();loadPlayers()};
+
+function fmtUp(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+' س '+m+' د':m+' د'}
+async function loadStats(){
+  const s=await api('stats');
+  $('bStore').textContent='التخزين: '+s.storage+(s.googleOn?' · Google مفعّل':'');
+  const C=[['اللاعبون',s.players],['حسابات Google',s.google],['نتائج المتصدرين',s.scores],['جلسات دخول',s.sessions],['أفضل موجة',s.bestWave],['أعلى نقاط',s.bestScore.toLocaleString('en')],['متوسط الموجات',s.avgWave],['مدة تشغيل السيرفر',fmtUp(s.uptime)]];
+  $('cards').innerHTML=C.map(c=>'<div class="card"><b>'+c[1]+'</b><span>'+c[0]+'</span></div>').join('');
+  const w=Object.entries(s.weapons).sort((a,b)=>b[1]-a[1]),mx=w.length?w[0][1]:1;
+  $('weapons').innerHTML=w.length?w.map(([k,v])=>'<div class="bar"><span class="n">'+esc(WN[k]||k)+'</span><span class="t"><i style="width:'+Math.round(v/mx*100)+'%"></i></span><span class="c">'+v+'</span></div>').join(''):'<div class="empty">لا توجد نتائج بعد</div>';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+let plist=[];
+async function loadPlayers(){
+  plist=await api('players?q='+encodeURIComponent($('q').value.trim()));renderPlayers();
+}
+function renderPlayers(){
+  const so=$('sort').value,l=[...plist].sort(so==='name'?(a,b)=>a.name.localeCompare(b.name,'ar'):(a,b)=>b.wave-a.wave||b.score-a.score);
+  $('players').innerHTML=l.length?l.map(p=>
+    '<div class="pl" data-id="'+esc(p.id)+'"><div class="top"><span class="nm">'+esc(p.name)+'</span><span class="id">#'+esc(p.id)+'</span>'
+    +(p.google?'<span class="tag">Google</span>':'')
+    +'<span class="st">موجة <b>'+p.wave+'</b> · نقاط <b>'+p.score+'</b>'+(p.weapon?' · '+esc(WN[p.weapon]||p.weapon):'')+'</span></div>'
+    +'<div class="acts"><button class="btn ghost sm" data-a="rename">إعادة تسمية</button>'
+    +(p.pw?'<button class="btn ghost sm" data-a="resetpw">كلمة مرور جديدة</button>':'')
+    +'<button class="btn ghost sm" data-a="kick">إنهاء الجلسات</button>'
+    +'<button class="btn ghost sm" data-a="delscore">حذف نتيجته</button>'
+    +'<button class="btn danger sm" data-a="delete">حذف اللاعب</button></div></div>').join(''):'<div class="empty">لا يوجد لاعبون</div>';
+}
+$('players').onclick=async e=>{
+  const b=e.target.closest('button[data-a]');if(!b)return;
+  const row=b.closest('.pl'),id=row.dataset.id,a=b.dataset.a,p=plist.find(x=>x.id===id),body={action:a,id};
+  if(a==='rename'){const n=prompt('الاسم الجديد',p.name);if(!n)return;body.name=n}
+  if(a==='resetpw'){const n=prompt('كلمة المرور الجديدة (6 أحرف على الأقل). سيتم إنهاء جلساته الحالية.');if(!n)return;body.password=n}
+  if(a==='kick'&&!confirm('إنهاء كل جلسات "'+p.name+'"؟'))return;
+  if(a==='delscore'&&!confirm('حذف نتيجة "'+p.name+'" من المتصدرين؟'))return;
+  if(a==='delete'&&!confirm('حذف حساب "'+p.name+'" ونتيجته نهائيًا؟'))return;
+  try{await api('player',{body});toast('تم');loadStats();loadPlayers()}catch(er){toast(er.code==='bad'?'قيمة غير صالحة':'تعذر التنفيذ')}
+};
+let qt;$('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>loadPlayers().catch(()=>{}),300)};
+$('sort').onchange=renderPlayers;
+$('reset').onclick=async()=>{
+  if(prompt('اكتب RESET لمسح كل المتصدرين')!=='RESET')return;
+  try{await api('reset-scores',{body:{confirm:'RESET'}});toast('تم مسح المتصدرين');loadStats();loadPlayers()}catch(e){toast('تعذر التنفيذ')}
+};
+async function start(){
+  $('login').classList.add('hide');$('app').classList.remove('hide');
+  try{await Promise.all([loadStats(),loadPlayers()])}catch(e){if(e.message!=='auth')toast('تعذر تحميل البيانات')}
+}
+if(tok)start();else showLogin();
+})();
+</script>
+</body>
+</html>
