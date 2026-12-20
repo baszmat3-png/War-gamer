@@ -222,7 +222,7 @@ let loadout=Object.assign({primary:'smg',secondary:'pistol',field:'launcher'},st
 let pname=store.get('ars_name','')||('لاعب'+Math.floor(100+Math.random()*900));store.set('ars_name',pname);
 
 const P={hp:100,score:0,wave:1,yaw:0,pitch:0,fov:70,aim:false,cur:0,grenade:3,stun:3,ammo:fresh(),
- last:0,reloadT:0,reloadStart:0,reloadDur:0,recoil:0,flash:0,swing:0,drop:0,fireHeld:false,running:false,paused:false,muted:false,mx:0,my:0,waiting:false};
+ last:0,reloadT:0,reloadStart:0,reloadDur:0,recoil:0,flash:0,swing:0,drop:0,fireHeld:false,running:false,paused:false,muted:false,mx:0,my:0,waiting:false,swx:0,swy:0,py:null,pp:null};
 let enemies=[],fx=[],drops=[],toastT=0,hitMark=0;
 
 /* ---------- Audio ---------- */
@@ -507,7 +507,9 @@ function drawGun(){
   const asp=im.naturalHeight/im.naturalWidth;
   if(w.bow){const dh=H*.78,dw=dh/asp,x=W*.78,y=H*1.04-dh+rc*.6+P.drop;ctx.drawImage(im,x-dw/2,y,dw,dh);mx=x;my=y+dh*.32}
   else{
-   const dw=W*w.sz,dh=dw*asp,ax=W*.95+rc*.8,ay=H*.8+rc*.5+P.drop;let rot=w.rot;
+   const dw=W*w.sz,dh=dw*asp,ax=W*.95+rc*.8+P.swx,ay=H*.8+rc*.5+P.drop+P.swy;
+   /* barrel always points forward at the crosshair; keeps per-weapon offset */
+   let rot=Math.atan2(CY()-ay,W/2-ax)-Math.PI+(w.rot-.15);if(rot<-Math.PI)rot+=2*Math.PI;
    if(w.melee){const pr=1-P.swing;rot+=-1.5*Math.sin(Math.min(1,pr)*Math.PI)*(P.swing>0?1:0)}
    ctx.save();ctx.translate(ax,ay);ctx.rotate(rot);ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=14;
    ctx.drawImage(im,-dw,-dh*.62,dw,dh);ctx.restore();
@@ -537,6 +539,8 @@ function frame(now){
  ctx.clearRect(0,0,W,H);
  if(!P.running||P.paused||H>W)return;
  P.yaw=wrap((gyro.ok?gyro.yaw:0)+look.oy);P.pitch=Math.max(-40,Math.min(60,(gyro.ok?gyro.pitch:0)+look.op));
+ {const dY=wrap(P.yaw-(P.py==null?P.yaw:P.py)),dP=P.pitch-(P.pp==null?P.pitch:P.pp);P.py=P.yaw;P.pp=P.pitch;
+  P.swx=Math.max(-45,Math.min(45,P.swx*.86-dY*3.5));P.swy=Math.max(-30,Math.min(30,P.swy*.86+dP*3.5))}
  const w=W_(),tf=P.aim?w.zoom:70;P.fov+=(tf-P.fov)*Math.min(1,dt*(w.aim>0?Math.min(14,1/(w.aim*.9)*1.6):12));
  if(P.fireHeld&&w.auto)fire(now);
  P.recoil*=.82;P.flash*=.7;if(P.flash<.05)P.flash=0;if(P.swing>0)P.swing=Math.max(0,P.swing-dt*3);
