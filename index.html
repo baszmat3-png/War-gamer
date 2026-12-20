@@ -135,6 +135,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 <div id="game" class="hide">
   <div class="rb" id="btnPause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></div>
   <span id="timer">00:00</span>
+  <div class="rb hide" id="btnCam" style="right:calc(var(--sr) + 48px)"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
   <div class="rb" id="btnTorch"><svg viewBox="0 0 24 24"><path d="M9 3h6v4l-1.5 2v11a1.5 1.5 0 01-3 0V9L9 7V3z"/><path d="M12 12v3"/></svg></div>
   <div class="rb" id="btnSnd"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7"/></svg></div>
   <div class="hud" id="waveBadge"><span>الموجة <span id="wave">1</span></span><small>النقاط <span id="score">0</span></small></div>
@@ -431,7 +432,7 @@ function onOri(e){
  const y=wrap(yaw-gyro.base);
  gyro.yaw=wrap(gyro.yaw+wrap(y-gyro.yaw)*.4);gyro.pitch+=(Math.max(-40,Math.min(60,pitch))-gyro.pitch)*.4;gyro.ok=true;
 }
-let sensorsOn=false,camOn=false,camTried=false;
+let sensorsOn=false,camOn=false;
 async function enableSensors(){
  if(sensorsOn)return;
  try{
@@ -441,14 +442,27 @@ async function enableSensors(){
   addEventListener('deviceorientation',onOri,true);sensorsOn=true;
  }catch(e){}
 }
-let camTrack=null;
+let camTrack=null,camErr='';
 async function enableCamera(){
- if(camOn||camTried)return camOn;camTried=true;
- try{
-  const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
-  const v=$('cam');v.srcObject=s;await v.play();camOn=true;camTrack=s.getVideoTracks()[0];
- }catch(e){}
- return camOn;
+ if(camOn)return true;
+ camErr='';
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camErr=window.isSecureContext?'unsupported':'insecure';return false}
+ const tries=[{video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false},{video:true,audio:false}];
+ for(const c of tries){
+  try{
+   const s=await navigator.mediaDevices.getUserMedia(c);
+   const v=$('cam');v.srcObject=s;try{await v.play()}catch(e){}
+   camOn=true;camTrack=s.getVideoTracks()[0];$('btnCam').classList.add('hide');return true;
+  }catch(e){camErr=e&&e.name||'error';if(camErr==='NotAllowedError'||camErr==='SecurityError')break}
+ }
+ return false;
+}
+function camMsg(){
+ if(camErr==='insecure')return 'الكاميرا تتطلب اتصال آمن HTTPS';
+ if(camErr==='NotAllowedError'||camErr==='SecurityError')return 'تم رفض الكاميرا: اسمح بها من إعدادات المتصفح ثم اضغط زر الكاميرا';
+ if(camErr==='NotFoundError')return 'لم يتم العثور على كاميرا في الجهاز';
+ if(camErr==='NotReadableError')return 'الكاميرا مستخدمة من تطبيق آخر';
+ return 'الكاميرا غير متاحة، اضغط زر الكاميرا للمحاولة';
 }
 async function goLandscape(){
  try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch(e){}
@@ -713,7 +727,7 @@ async function startGame(startId){
  await goLandscape();await enableSensors();
  const ok=await enableCamera();
  $('menu').classList.add('hide');$('game').classList.remove('hide');resize();newGame(startId);
- if(!ok&&!camOn)toast('الكاميرا غير متاحة، تعمل اللعبة بخلفية بديلة',2500);
+ if(!ok&&!camOn){$('btnCam').classList.remove('hide');toast(camMsg(),4000)}
 }
 $('go').addEventListener('click',async()=>{$('go').disabled=true;await startGame();$('go').disabled=false});
 $('again').addEventListener('click',()=>{$('over').classList.add('hide');newGame()});
@@ -725,6 +739,7 @@ $('btnTorch').addEventListener('click',()=>{
  if(hw){camTrack.applyConstraints({advanced:[{torch:torchOn}]}).catch(()=>{})}
  else $('cam').style.filter=torchOn?'brightness(1.5) contrast(1.05)':'';
 });
+$('btnCam').addEventListener('click',async()=>{const ok=await enableCamera();toast(ok?'تم تفعيل الكاميرا':camMsg(),3000)});
 $('btnSnd2').addEventListener('click',()=>{P.muted=!P.muted;$('btnSnd2').textContent='الصوت: '+(P.muted?'متوقف':'تشغيل')});
 homeUpdate();
 })();
